@@ -1,7 +1,85 @@
-﻿namespace ThucHanhRevit
-{
-    public class Class1
-    {
+﻿using Autodesk.Revit.DB;
+using Autodesk.Revit.UI;
+using Autodesk.Revit.UI.Selection;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
 
+namespace ThucHanhRevit
+{
+    [Autodesk.Revit.Attributes.Transaction(Autodesk.Revit.Attributes.TransactionMode.Manual)]
+    public class Class1 : IExternalCommand
+    {
+        public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
+        {
+            UIDocument uidoc = commandData.Application.ActiveUIDocument;
+            ICollection<ElementId> ids = uidoc.Selection.GetElementIds();
+            Document doc = uidoc.Document;
+
+            StringBuilder sb = new StringBuilder();
+            Transaction trans = new Transaction(doc);
+            trans.Start("Move selected elements");
+            foreach (ElementId elemId in ids)
+            {
+                Element elem = doc.GetElement(elemId);
+                XYZ translationVector = new XYZ(10, 10, 0);
+                sb.AppendLine(moveElement(doc, elem, translationVector));
+            }
+            trans.Commit();
+            TaskDialog.Show("Popup" ,sb.ToString());
+            return Result.Succeeded;
+        }
+        private string moveElement(Document doc, Element elem, XYZ translationVector)
+        {
+            StringBuilder sb = new StringBuilder(); //Ghi lai thong tin chuyen đoi
+            LocationPoint ptLocation = null;
+            LocationCurve lineLocation = null;
+
+            FamilyInstance fm = elem as FamilyInstance;
+            if (fm != null)
+            {
+                ptLocation = fm.Location as LocationPoint;
+                lineLocation = fm.Location as LocationCurve;
+            }
+            Wall wall = elem as Wall;
+            if (wall != null)
+            {
+                lineLocation = wall.Location as LocationCurve;
+            }
+            if (ptLocation != null)
+            {
+                XYZ oldPlace = ptLocation.Point;
+                ptLocation.Move(translationVector);
+                XYZ newplace = ptLocation.Point;
+                sb.AppendLine("Toa độ TRƯỚC KHI dịch chuyen:");
+                sb.AppendLine(oldPlace.ToString());
+                sb.AppendLine("Toa độ SAU KHI dịch chuyen:");
+                sb.AppendLine(newplace.ToString());
+            }
+            else
+            {
+                lineLocation.Move(translationVector);
+                Line line = lineLocation.Curve as Line;
+                XYZ oldPlace1 = line.GetEndPoint(0);
+                XYZ oldPlace2 = line.GetEndPoint(1);
+
+                lineLocation.Move(translationVector);
+                Line line1 = lineLocation.Curve as Line;
+
+                XYZ newplace1 = line1.GetEndPoint(0);
+                XYZ newplace2 = line1.GetEndPoint(1);
+
+                sb.AppendLine("Tao đo cua điem start point TRƯỚC KHI di chuyen:");
+                sb.AppendLine(oldPlace1.ToString());
+                sb.AppendLine("Tao o cua điem start point SAU KHI di chuyen:");
+                sb.AppendLine(newplace1.ToString());
+
+                sb.AppendLine("Toa đo cua điem end point TRƯỚC KHI di chuyen:");
+                sb.AppendLine(oldPlace2.ToString());
+                sb.AppendLine("Toa đo cua điem end point SAU KHI di chuyen:");
+                sb.AppendLine(newplace2.ToString());
+            }
+            return sb.ToString();
+        }
     }
 }
